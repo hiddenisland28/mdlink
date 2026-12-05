@@ -60,4 +60,25 @@ class CheckerTest {
         List<Checker.Issue> issues = checker.checkAll(List.of(md));
         assertEquals(1, issues.size());
     }
+
+    @Test
+    void ignoresNonFileSchemes() throws Exception {
+        Path md = tmp.resolve("a.md");
+        Files.writeString(md, "[mail](mailto:a@example.com)\n[tel](tel:+123456)\n");
+        CliOptions opts = new CliOptions();
+        Checker checker = new Checker(opts);
+        List<Checker.Issue> issues = checker.checkAll(List.of(md));
+        assertTrue(issues.isEmpty());
+    }
+
+    @Test
+    void detectsSetextHeadingAnchor() throws Exception {
+        Path md = tmp.resolve("a.md");
+        Files.writeString(md, "Intro\n=====\n\n[x](#intro)\n[y](#nope)\n");
+        CliOptions opts = new CliOptions();
+        Checker checker = new Checker(opts);
+        List<Checker.Issue> issues = checker.checkAll(List.of(md));
+        assertEquals(1, issues.size());
+        assertTrue(issues.get(0).reason.contains("anchor"));
+    }
 }

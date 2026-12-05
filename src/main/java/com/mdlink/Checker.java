@@ -76,6 +76,9 @@ public class Checker {
                 }
                 continue;
             }
+            if (isSkippableScheme(target)) {
+                continue;
+            }
             if (isRemote(target)) {
                 if (opts.checkRemote && !checkRemote(target)) {
                     issues.add(new Issue(file, link.line, target, "remote link not reachable"));
@@ -95,6 +98,10 @@ public class Checker {
         if (hash >= 0) {
             pathPart = target.substring(0, hash);
             fragment = target.substring(hash + 1);
+        }
+        int query = pathPart.indexOf('?');
+        if (query >= 0) {
+            pathPart = pathPart.substring(0, query);
         }
         Path resolved;
         if (pathPart.isEmpty()) {
@@ -129,6 +136,14 @@ public class Checker {
         return t.startsWith("http://") || t.startsWith("https://") || t.startsWith("//");
     }
 
+    private boolean isSkippableScheme(String target) {
+        String lower = target.toLowerCase(Locale.ROOT);
+        return lower.startsWith("mailto:") || lower.startsWith("tel:")
+                || lower.startsWith("data:") || lower.startsWith("javascript:")
+                || lower.startsWith("vbscript:") || lower.startsWith("ftp:")
+                || lower.startsWith("irc:") || lower.startsWith("magnet:");
+    }
+
     private boolean checkRemote(String target) {
         String url = target.startsWith("//") ? "https:" + target : target;
         try {
@@ -159,17 +174,23 @@ public class Checker {
 
     private Set<String> anchors(String content) {
         Set<String> set = new HashSet<>();
-        for (String line : content.split("\n")) {
-            String trimmed = line.trim();
+        String[] lines = content.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String trimmed = lines[i].trim();
             if (trimmed.startsWith("#")) {
-                int i = 0;
-                while (i < trimmed.length() && trimmed.charAt(i) == '#') {
-                    i++;
+                int j = 0;
+                while (j < trimmed.length() && trimmed.charAt(j) == '#') {
+                    j++;
                 }
-                if (i > 0 && i < trimmed.length() && trimmed.charAt(i) == ' ') {
-                    String text = trimmed.substring(i).trim();
+                if (j > 0 && j < trimmed.length() && trimmed.charAt(j) == ' ') {
+                    String text = trimmed.substring(j).trim();
                     text = text.replaceAll("\\s+#+\\s*$", "");
                     set.add(slug(text));
+                }
+            } else if (i + 1 < lines.length && !trimmed.isEmpty()) {
+                String next = lines[i + 1].trim();
+                if (next.matches("=+") || next.matches("-+")) {
+                    set.add(slug(trimmed));
                 }
             }
         }

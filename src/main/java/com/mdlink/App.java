@@ -3,7 +3,9 @@ package com.mdlink;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 public class App {
 
@@ -12,6 +14,15 @@ public class App {
         if (opts.help) {
             printHelp();
             return;
+        }
+        String format = opts.format.toLowerCase(Locale.ROOT);
+        if (!format.equals("text") && !format.equals("json")) {
+            System.err.println("mdlink: --format must be 'text' or 'json'");
+            System.exit(2);
+        }
+        if (opts.root != null && !Files.isDirectory(opts.root)) {
+            System.err.println("mdlink: --root must be an existing directory");
+            System.exit(2);
         }
         if (opts.files.isEmpty()) {
             System.err.println("mdlink: no input files or directories given. Use --help.");
@@ -94,6 +105,7 @@ public class App {
                 result.add(p);
             }
         }
+        result.sort(Comparator.naturalOrder());
         return result;
     }
 

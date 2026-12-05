@@ -34,4 +34,20 @@ class LinkExtractorTest {
         assertEquals(1, links.size());
         assertEquals("#intro", links.get(0).target);
     }
+
+    @Test
+    void ignoresFencedCodeBlocks() {
+        String md = "```\n[bad](missing.md)\n```\n[good](other.md)\n";
+        List<LinkExtractor.Link> links = LinkExtractor.extract(md);
+        assertEquals(1, links.size());
+        assertEquals("other.md", links.get(0).target);
+    }
+
+    @Test
+    void ignoresInlineCode() {
+        String md = "See `[bad](missing.md)` and [good](other.md)\n";
+        List<LinkExtractor.Link> links = LinkExtractor.extract(md);
+        assertEquals(1, links.size());
+        assertEquals("other.md", links.get(0).target);
+    }
 }
