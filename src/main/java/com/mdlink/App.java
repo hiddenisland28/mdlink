@@ -77,8 +77,16 @@ public class App {
                     i++;
                     break;
                 default:
-                    o.files.add(a);
-                    i++;
+                    if (a.startsWith("--format=")) {
+                        o.format = a.substring("--format=".length());
+                        i++;
+                    } else if (a.startsWith("--root=")) {
+                        o.root = Path.of(a.substring("--root=".length()));
+                        i++;
+                    } else {
+                        o.files.add(a);
+                        i++;
+                    }
                     break;
             }
         }

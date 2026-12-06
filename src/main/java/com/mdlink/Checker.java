@@ -9,9 +9,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /** Checks extracted links against the filesystem and optionally the network. */
@@ -38,6 +40,7 @@ public class Checker {
         this.opts = opts;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
     }
 
@@ -103,6 +106,7 @@ public class Checker {
         if (query >= 0) {
             pathPart = pathPart.substring(0, query);
         }
+        pathPart = percentDecode(pathPart);
         Path resolved;
         if (pathPart.isEmpty()) {
             resolved = sourceFile;
@@ -174,9 +178,11 @@ public class Checker {
 
     private Set<String> anchors(String content) {
         Set<String> set = new HashSet<>();
+        Map<String, Integer> seen = new HashMap<>();
         String[] lines = content.split("\n", -1);
         for (int i = 0; i < lines.length; i++) {
             String trimmed = lines[i].trim();
+            String headingText = null;
             if (trimmed.startsWith("#")) {
                 int j = 0;
                 while (j < trimmed.length() && trimmed.charAt(j) == '#') {
@@ -185,14 +191,29 @@ public class Checker {
                 if (j > 0 && j < trimmed.length() && trimmed.charAt(j) == ' ') {
                     String text = trimmed.substring(j).trim();
                     text = text.replaceAll("\\s+#+\\s*$", "");
-                    set.add(slug(text));
+                    headingText = text;
                 }
             } else if (i + 1 < lines.length && !trimmed.isEmpty()) {
                 String next = lines[i + 1].trim();
                 if (next.matches("=+") || next.matches("-+")) {
-                    set.add(slug(trimmed));
+                    headingText = trimmed;
                 }
             }
+            if (headingText == null) {
+                continue;
+            }
+            String base = slug(headingText);
+            if (!seen.containsKey(base)) {
+                seen.put(base, 0);
+            }
+            String result = base;
+            while (seen.containsKey(result)) {
+                int n = seen.get(base) + 1;
+                seen.put(base, n);
+                result = base + "-" + n;
+            }
+            seen.put(result, 0);
+            set.add(result);
         }
         return set;
     }
@@ -211,5 +232,26 @@ public class Checker {
         }
         String out = sb.toString().replaceAll("-+", "-").replaceAll("^-|-$", "");
         return out;
+    }
+
+    private static String percentDecode(String value) {
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < value.length()) {
+            char c = value.charAt(i);
+            if (c == '%' && i + 3 <= value.length()) {
+                String hex = value.substring(i + 1, i + 3);
+                try {
+                    out.append((char) Integer.parseInt(hex, 16));
+                    i += 3;
+                    continue;
+                } catch (NumberFormatException ignored) {
+                    // Keep the literal percent sequence.
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
     }
 }

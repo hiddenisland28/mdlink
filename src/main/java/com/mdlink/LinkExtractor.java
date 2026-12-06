@@ -25,13 +25,15 @@ public class LinkExtractor {
     }
 
     private static final Pattern INLINE =
-            Pattern.compile("(!?)\\[([^\\]]*)\\]\\((?:<([^>]+)>|([^)\\s]+))(?:\\s+\"[^\"]*\")?\\)");
+            Pattern.compile("(!?)\\[([^\\]]*)\\]\\((?:<([^>]+)>|([^)\\s]+))(?:\\s+(?:\"[^\"]*\"|'[^']*'|\\([^)]*\\)))?\\)");
     private static final Pattern REF_DEF =
             Pattern.compile("^\\s*\\[([^\\]]+)\\]:\\s*(?:<([^>]+)>|(\\S+))", Pattern.MULTILINE);
     private static final Pattern REF_USE =
             Pattern.compile("\\[([^\\]]+)\\]\\[([^\\]]*)\\]");
+    private static final Pattern SHORTCUT_REF =
+            Pattern.compile("(?<!\\])!?\\[([^\\]]+)\\](?!\\(|\\[|:)");
     private static final Pattern INLINE_CODE =
-            Pattern.compile("`[^`]*`");
+            Pattern.compile("`+[^`]*`+");
 
     public static List<Link> extract(String content) {
         List<Link> result = new ArrayList<>();
@@ -92,6 +94,19 @@ public class LinkExtractor {
                 String target = refs.get(key.toLowerCase());
                 if (target != null) {
                     boolean image = ru.start() > 0 && processed.charAt(ru.start() - 1) == '!';
+                    result.add(new Link(i + 1, text, target, image));
+                }
+            }
+            Matcher rs = SHORTCUT_REF.matcher(processed);
+            while (rs.find()) {
+                String text = rs.group(1);
+                String key = text.trim();
+                if (key.isEmpty()) {
+                    continue;
+                }
+                String target = refs.get(key.toLowerCase());
+                if (target != null) {
+                    boolean image = rs.group(0).startsWith("!");
                     result.add(new Link(i + 1, text, target, image));
                 }
             }
